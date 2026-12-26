@@ -39,7 +39,7 @@ function search(){
     a.append(element('small',post.category+' · '+post.date))
     matches.append(a)
   }
-  if(!matches.childElementCount)matches.append(element('p','没有找到文章，换个关键词试试。'))
+  if(!matches.childElementCount)matches.append(element('p',posts.length?'没有找到文章，换个关键词试试。':'暂时还没有文章'))
 }
 $('#search').onclick=()=>{
   query.value=''
@@ -82,7 +82,7 @@ if(home){
     $('#label').textContent=Object.hasOwn(titles,mode)?titles[mode]:'最近文章'
     $('#count').textContent='共 '+visible.length+' 篇'
     options.replaceChildren()
-    if(filter){
+    if(filter&&posts.length){
       const chips=element('div','')
       chips.className='chips'
       for(const choice of ['',...choices]){
@@ -92,8 +92,8 @@ if(home){
       }
       options.append(chips)
     }
-    list.replaceChildren()
-    if(mode==='archive'){
+    if(posts.length)list.replaceChildren()
+    if(mode==='archive'&&posts.length){
       let year=''
       list.className='timeline'
       for(const post of posts){
