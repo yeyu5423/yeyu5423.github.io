@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>鲜奶只剩 5 盒，要报警吗？ · 泽宇的便利店</title><meta name="author" content="张泽宇"><meta name="description" content="预警线设在 5 盒，“低于 5 盒提醒”和“剩 5 盒就提醒”差在哪儿？用 3 组数字检验一行 Python 判断。">
+<link rel="canonical" href="https://yeyu5423.github.io/posts/milk.html"><link rel="alternate" type="application/rss+xml" title="泽宇的便利店" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:title" content="鲜奶只剩 5 盒，要报警吗？ · 泽宇的便利店">
+<meta property="og:url" content="https://yeyu5423.github.io/posts/milk.html"><meta property="og:image" content="https://yeyu5423.github.io/assets/night.png"><meta property="og:description" content="预警线设在 5 盒，“低于 5 盒提醒”和“剩 5 盒就提醒”差在哪儿？用 3 组数字检验一行 Python 判断。">
+<link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/style.css">
+<script>try{if(localStorage.zyTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<script defer src="../assets/data.js"></script><script defer src="../assets/app.js"></script></head>
+<body id="home" class="reading" data-base="../">
+<header><div class="bar">
+<a class="brand" href="../index.html#home"><img src="../assets/mark.svg" alt="">Zeyu<span>’s Blog</span></a>
+<nav id="nav"><a data-nav="home" href="../index.html#home"><svg class="ico home" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H15v-7H9v7H3z"/></svg>首页</a><a data-nav="archive" href="../index.html#archive"><svg class="ico clock" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2"/></svg>时间轴</a><a data-nav="categories" href="../index.html#categories"><svg class="ico folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>分类</a><a data-nav="tags" href="../index.html#tags"><svg class="ico tag" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l9 9-9 9-9-9zM8 8h.5v.5H8z"/></svg>标签</a></nav>
+<div class="tools"><button id="search" aria-label="搜索文章" title="搜索文章（/）"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg></button>
+<button id="theme" aria-label="切换深浅色" title="切换深浅色"><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.2 9.2 0 1 0 21 14Z"/></svg><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<button id="menu" aria-label="导航菜单" aria-controls="nav" aria-expanded="false"><svg class="ico menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></div></header>
+<div class="progress"></div><main class="paper">
+    <a class="back" href="../index.html#notes">← 全部文章</a>
+    <article><div class="meta"><a href="../index.html#categories/Python 基础">Python 基础</a>　·　2026-12-22　·　张泽宇</div>
+    <h1>鲜奶只剩 5 盒，要报警吗？</h1><p>假设门店把鲜奶的预警线设为 5 盒。交接班时，一位同事说“低于 5 盒提醒”，另一位说“剩 5 盒就提醒”。两人只在一个数字上有分歧，却会得到两张不同的预警清单。</p>
+<h2>先把规则写清楚</h2>
+<p>这个模拟案例采用第一种说法。库存和预警线都按盒计算，库存为非负整数。Python 用 <code>&lt;</code> 表示严格小于，条件成立就执行 <code>if</code> 下方缩进的代码，否则执行 <code>else</code> 下方的代码。</p>
+<div class="snippet"><div>python<button class="copy">复制代码</button></div><pre><code>stock = 3
+threshold = 5
+
+if stock &lt; threshold:
+    print(&quot;低库存&quot;)
+else:
+    print(&quot;无需预警&quot;)</code></pre></div>
+<h2>用三组数检查边界</h2>
+<div class="table"><table><tr><th>库存</th><th>预期结果</th><th>理由</th></tr><tr><td>4</td><td>低库存</td><td>低于线</td></tr><tr><td>5</td><td>无需预警</td><td>等于线</td></tr><tr><td>6</td><td>无需预警</td><td>高于线</td></tr></table></div>
+<p>只测 4 和 6，误写成 <code>&lt;=</code> 也能通过。加上 5，才能发现程序是否把“等于”算进去了。</p>
+<section class="demo"><label for="stock">试一试 · 鲜奶库存</label>
+                <output id="qty" for="stock">5 盒</output><input type="range" id="stock" min="0" max="10" value="5">
+                <div class="scale"><span>0 盒</span><b>预警线 5 盒</b><span>10 盒</span></div>
+                <p id="result" aria-live="polite">5 = 5，未低于预警线，无需预警。</p></section>
+<h2>这条规则能做什么？</h2>
+<p>它能提醒店员复核库存。至于该订多少盒，还要看在途数量、下一次到货时间和保质期。后续可以用同一批模拟数据对照模型给出的预警，单独统计误报和漏报。</p>
+<p>示例使用模拟数据 · <a href="https://docs.python.org/zh-cn/3/tutorial/controlflow.html#if-statements">Python 教程 · if 语句</a></p><div class="chips"><a href="../index.html#tags/库存管理"># 库存管理</a><a href="../index.html#tags/边界测试"># 边界测试</a><a href="../index.html#tags/Python"># Python</a></div></article>
+    <section class="more"><h2>继续阅读</h2><a href="delivery.html">补货单上，别漏了路上的那箱奶 <svg class="ico arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a><a href="review.html">AI 列的缺货清单，怎么验收？ <svg class="ico arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a></section></main>
+<footer><span>© 2026 张泽宇　·　<a href="../feed.xml">RSS 订阅</a></span><a href="#home">回到顶部 <svg class="ico up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m-7 7 7-7 7 7"/></svg></a></footer>
+<dialog aria-label="搜索文章"><div class="find"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索标题、标签或正文…" autocomplete="off"><button id="close" aria-label="关闭搜索"><svg class="ico close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="matches"></div></dialog>
+</body></html>
