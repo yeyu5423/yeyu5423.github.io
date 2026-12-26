@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 模型是怎么学会的？从一次算错到大语言模型 · 福老娃的便利店</title><meta name="author" content="福老娃"><meta name="description" content="用一个只有一个参数的模型，手算一次预测、求梯度和更新。再看大语言模型怎样读懂上下文，以及手里有了数据，什么时候才值得训练。">
+<link rel="canonical" href="https://yeyu5423.github.io/posts/how-ai-learns.html"><link rel="alternate" type="application/rss+xml" title="福老娃的便利店" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:title" content="AI 模型是怎么学会的？从一次算错到大语言模型 · 福老娃的便利店">
+<meta property="og:url" content="https://yeyu5423.github.io/posts/how-ai-learns.html"><meta property="og:image" content="https://yeyu5423.github.io/assets/night.png"><meta property="og:description" content="用一个只有一个参数的模型，手算一次预测、求梯度和更新。再看大语言模型怎样读懂上下文，以及手里有了数据，什么时候才值得训练。">
+<link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/style.css?v=a2340fe64ad2">
+<script>try{if(localStorage.zyTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<script defer src="../assets/data.js?v=a2340fe64ad2"></script><script defer src="../assets/app.js?v=a2340fe64ad2"></script></head>
+<body id="home" class="reading" data-base="../">
+<header><div class="bar">
+<a class="brand" href="../index.html#home"><img src="../assets/mark.svg" alt="">福老娃<span>的博客</span></a>
+<nav id="nav"><a data-nav="home" href="../index.html#home"><svg class="ico home" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H15v-7H9v7H3z"/></svg>首页</a><a data-nav="archive" href="../index.html#archive"><svg class="ico clock" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2"/></svg>时间轴</a><a data-nav="categories" href="../index.html#categories"><svg class="ico folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>分类</a><a data-nav="tags" href="../index.html#tags"><svg class="ico tag" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l9 9-9 9-9-9zM8 8h.5v.5H8z"/></svg>标签</a></nav>
+<div class="tools"><button id="search" aria-label="搜索文章" title="搜索文章（/）"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg></button>
+<button id="theme" aria-label="切换深浅色" title="切换深浅色"><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.2 9.2 0 1 0 21 14Z"/></svg><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<button id="menu" aria-label="导航菜单" aria-controls="nav" aria-expanded="false"><svg class="ico menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></div></header>
+<div class="progress"></div><main class="paper">
+    <a class="back" href="../index.html#notes">← 全部文章</a>
+    <article><div class="meta"><a href="../index.html#categories/AI 原理">AI 原理</a>　·　2026-12-26　·　福老娃</div>
+    <h1>AI 模型是怎么学会的？从一次算错到大语言模型</h1><p>给模型看三组数：1 对应 2，2 对应 4，3 对应 6。再输入 4，希望它答出 8。只要把这三组数写进提示词，现成的语言模型就可能答对。那么，它刚刚接受了一次训练吗？</p>
+<p>判断的关键是，有没有根据这些例子更新模型参数。普通推理时，提示词改变了模型眼前能看到的信息。训练时，算法会调整模型内部的数值，让它在以后的预测中用上学到的规律。</p>
+<details class="toc"><summary>文章目录</summary><ol><li><a href="#part-1">一次预测错了，参数该往哪边调？</a></li><li><a href="#part-2">从一个参数到神经网络</a></li><li><a href="#part-3">文字怎么变成能计算的数字？</a></li><li><a href="#part-4">Transformer 怎样利用上下文？</a></li><li><a href="#part-5">预测下一个词元，答案从哪里来？</a></li><li><a href="#part-6">从会续写到会按要求回答</a></li><li><a href="#part-7">手里有一批数据，先判断要解决什么问题</a></li><li><a href="#part-8">延伸阅读</a></li></ol></details><h2 id="part-1">一次预测错了，参数该往哪边调？</h2>
+<p>先把规则限制得很简单：预测值等于输入乘以一个可调的数，写成 <code>ŷ = w × x</code>。其中 x 是输入，ŷ 是预测值，w 是唯一的参数。选定了这种模型，训练要做的就是找一个合适的 w。</p>
+<p>取第二组数据，输入是 2，目标是 4。假设 w 从 1 开始，模型会给出 2。用平方误差衡量这次预测有多偏，损失就是 <code>L = (2w − 4)²</code>。代入 w = 1，得到 4。</p>
+<p>光知道损失是 4，还不知道该把 w 调大还是调小。比如 w = 3 时，模型预测 6，损失也是 4。这两次犯错的方向恰好相反。</p>
+<div class="table"><table><tr><th>参数 w</th><th>预测值</th><th>损失</th><th>梯度</th></tr><tr><td>1</td><td>2</td><td>4</td><td>−8</td></tr><tr><td>2</td><td>4</td><td>0</td><td>0</td></tr><tr><td>3</td><td>6</td><td>4</td><td>+8</td></tr></table></div>
+<p>梯度描述损失随参数变化的局部趋势。这里对 w 求导，得到 <code>4 × (2w − 4)</code>。在 w = 1 处梯度为负，往右挪一点就能降低损失。在 w = 3 处，往左挪一点才有效。</p>
+<p>梯度下降按这个规则更新：<code>新参数 = 旧参数 − 学习率 × 梯度</code>。学习率设为 0.1，第一步就得到 <code>1 − 0.1 × (−8) = 1.8</code>。再算一次，预测从 2 变成 3.6，损失从 4 降到 0.16。</p>
+<section class="demo lab" aria-label="学习率实验">
+                <label for="lr">试一试 · 改变学习率</label><output id="rate" for="lr">0.1</output>
+                <input aria-describedby="lr-note" id="lr" type="range" min="0" max="0.35" step="0.025" value="0.1">
+                <div class="scale"><span>0</span><span>0.35</span></div>
+                <div class="loss-row">更新前<div><i style="width:100%"></i></div><b>4</b></div>
+                <div class="loss-row">更新后<div><i id="loss-bar" style="width:4%"></i></div><b id="loss">0.16</b></div>
+                <p id="lr-note" aria-live="polite">w = 1.8，损失下降 96%。</p>
+                <small>每次都从 w = 1 出发，只更新一步。试试 0.125、0.25 和 0.3，比较两次损失。</small></section>
+<p>把上面的计算写成 Python，只要几行就能观察参数逐步接近 2。下面的每一行输出都对应一次更新后的结果。</p>
+<div class="snippet"><div>python<button class="copy">复制代码</button></div><pre><code>x, target = 2, 4
+w, lr = 1.0, 0.1
+
+for step in range(1, 6):
+    error = w * x - target
+    gradient = 2 * error * x
+    w -= lr * gradient
+    loss = (w * x - target) ** 2
+    print(step, round(w, 6), round(loss, 8))</code></pre></div>
+<p>第五步后，w 约为 1.99968。输入训练时没用过的 4，预测约为 7.99872。这个例子收敛得快，因为事先选定的乘法规则恰好适合这些数据。换成有起伏的曲线，只调一个乘数就不够了。</p>
+<h2 id="part-2">从一个参数到神经网络</h2>
+<p>一个神经元可以接收多个输入，分别乘上权重，加起来再加上偏置，最后经过激活函数。以 ReLU 为例，正数原样通过，负数变成 0。</p>
+<p>这一步为什么重要？把两次乘法和加法叠起来，<code>3 × (2x + 1) − 4</code> 仍然能化简成 <code>6x − 1</code>。再多这样的层也只能画直线。加入 ReLU 后，两个神经元就能拼出一条折线，例如 <code>ReLU(x) + ReLU(−x)</code> 恰好是 V 形的绝对值函数。</p>
+<p>参数多起来，求梯度就要用到链式法则。回看前面的例子，预测值每变一点，损失的变化率是 <code>2 × (2 − 4) = −4</code>。而 w 每变一点，预测值的变化率是 2。把两段乘起来，正好是 −8。</p>
+<p>反向传播把这种计算从输出端沿着计算图往回做，求出损失对各个参数的梯度。优化器再利用梯度更新参数。两者分工不同，所以同一套反向传播可以搭配普通梯度下降，也可以搭配 Adam 等优化器。</p>
+<h2 id="part-3">文字怎么变成能计算的数字？</h2>
+<p>把“苹果放进果篮”和“苹果发布新手机”放在一起看。假设分词器把两处“苹果”都切成同一个词元（Token），它们的编号相同，最初查到的嵌入向量也相同。模型又是怎么区分水果和品牌的？</p>
+<p>编号只负责查表。嵌入表（Embedding）把每个编号映射成一串可训练的数字。随着训练进行，这些向量会变化。要判断两个非零向量的方向有多接近，可以计算余弦相似度，但编号相差多少没有这种含义。</p>
+<p>接下来要区分模型能看见什么。对只能看左边的生成式模型，刚读到句首“苹果”时，后面的线索还没出现。读到“果篮”或“手机”之后，后续位置才能结合前文形成不同的表示。允许双向阅读的编码器则可以直接利用左右两侧的线索更新“苹果”所在位置的表示。</p>
+<h2 id="part-4">Transformer 怎样利用上下文？</h2>
+<p>在自注意力里，同一段输入会通过不同的矩阵变换，产生查询 Q、键 K 和值 V。当前位置用自己的 Q 和各个可见位置的 K 计算匹配分数，再按分数分配权重，汇总各位置的 V。</p>
+<p>举一个简化的例子。如果两个位置经过缩放后的分数分别是 2 和 1，Softmax 会把它们转成约 73% 和 27% 的权重。假设对应的 V 分别是 10 和 2，加权结果约为 7.85。真实模型对向量的各个分量做同样的加权运算。</p>
+<p>这里有两种容易混淆的“权重”。把输入变成 Q、K、V 的投影矩阵是训练得到的参数。刚算出的 73% 和 27% 则取决于当前输入，换个句子就可能改变。</p>
+<p>多头注意力让多组这样的计算并行进行。位置信息帮助模型区分先后顺序，因果掩码挡住未来的词元。每层里的前馈网络继续加工各位置的表示，残差连接让原有信息可以直接传到后面，归一化帮助稳定数值。把这些模块逐层叠起来，就得到了常见的生成式 Transformer 主体。</p>
+<h2 id="part-5">预测下一个词元，答案从哪里来？</h2>
+<p>训练文本本身就能提供目标。假设一段文本被切成“雨”“停”“了”三个词元，模型看到“雨”时，目标是“停”。看到“雨停”时，目标是“了”。这种从数据本身构造监督信号的方法叫自监督学习。</p>
+<p>对每个位置，模型会给词表中的候选词元分配概率。设真实下一个词元的概率为 p，这个位置的交叉熵损失就是 <code>−ln(p)</code>。当 p 从 0.1 提高到 0.8，损失会从约 2.30 降到 0.22。即使两次都把正确词元排在第一位，损失也能反映模型给它分配了多少概率。</p>
+<p>训练时可以借助因果掩码并行计算许多位置的损失，再汇总、反向传播、更新参数。生成时，下一步的输入依赖刚生成的词元，所以通常要逐步往后写。</p>
+<p>一次参数更新叫一步（Step）。如果有 1000 条训练样本，每批（Batch）取 50 条，每批更新一次，走完 20 步就完整看了一遍数据，也就是一轮（Epoch）。多训练几轮可能让训练损失继续下降，也可能让模型过度适应训练样本，在新数据上表现变差。</p>
+<h2 id="part-6">从会续写到会按要求回答</h2>
+<p>预训练之前，要筛选数据、去重、清理敏感内容，并隔离评测样本。预训练让模型从大量文本里学习语言规律。要让它稳定地遵循指令，还可以使用不同的后训练方法。</p>
+<div class="table"><table><tr><th>方法</th><th>给模型什么学习信号</th></tr><tr><td>监督微调（SFT）</td><td>给出指令和期望回答，让模型模仿示范</td></tr><tr><td>经典 RLHF</td><td>用人的比较结果训练奖励模型，再用强化学习优化回答</td></tr><tr><td>直接偏好优化（DPO）</td><td>用同一问题下较好和较差的回答直接优化相对偏好</td></tr></table></div>
+<p>这些方法不必全部按顺序执行。它们回答的是“用什么信号学”。另一个问题是“哪些参数需要动”。</p>
+<p>全量微调会更新整个模型的参数。LoRA 冻结原有权重，只训练两个较小矩阵来表示权重的变化。以一个 4096 × 4096 的矩阵为例，原矩阵约有 1678 万个参数。把低秩更新的秩设为 8，两个小矩阵合计只需 <code>4096 × 8 + 8 × 4096 = 65536</code> 个可训练参数，约为原矩阵的 0.39%。这个比例只针对这一层的这个矩阵。</p>
+<p>QLoRA 进一步用低位量化保存冻结的基础模型，再训练低秩适配器。它能减少显存占用，训练时仍要给中间计算结果和优化器状态留出空间。</p>
+<h2 id="part-7">手里有一批数据，先判断要解决什么问题</h2>
+<p>假设有一份经常修订的设备手册、一批示范回答和一张传感器记录表。它们都可以交给 AI 系统使用，但最合适的处理方式各不相同。</p>
+<div class="table"><table><tr><th>目标</th><th>可以先尝试</th></tr><tr><td>临时解释一页手册</td><td>把相关段落放进提示词</td></tr><tr><td>按最新版手册回答并标明出处</td><td>检索增强生成（RAG），先找原文再回答</td></tr><tr><td>查询此刻的传感器读数</td><td>调用数据接口或数据库</td></tr><tr><td>按固定格式生成检修报告</td><td>先试模板和示例，仍不稳定再考虑 SFT</td></tr><tr><td>根据历史记录预测下一小时的读数</td><td>训练回归或时间序列模型，与简单基线比较</td></tr></table></div>
+<p>以 RAG 为例，可以先把手册分段，用嵌入模型把段落和问题分别转成向量。系统按相似度检索相关段落，把原文和问题一起交给语言模型。手册改版后，更新检索索引即可，通常不必重新训练语言模型。</p>
+<p>如果选择训练，还得验证模型有没有学到能迁移的规律。预测下一小时的读数时，可以按时间切分数据，用较早的记录训练，用后来的记录验证和测试。先拿“下一小时等于当前读数”做基线，再比较平均绝对误差。如果复杂模型在未见过的时间段里还比不过这条简单规则，就要回头检查数据、特征和训练目标。</p>
+<p>开头那个乘法模型也是一样。训练时损失从 4 降到 0.16，说明它在这道题上进步了。换一个没见过的输入再算，才开始检验它学会的规律能不能用在新问题上。</p>
+<h2 id="part-8">延伸阅读</h2>
+<p><a href="https://arxiv.org/abs/1706.03762">Transformer 原始论文</a> · <a href="https://arxiv.org/abs/2005.11401">检索增强生成</a> · <a href="https://arxiv.org/abs/2203.02155">人类反馈训练</a> · <a href="https://arxiv.org/abs/2305.18290">直接偏好优化</a> · <a href="https://arxiv.org/abs/2106.09685">LoRA</a> · <a href="https://arxiv.org/abs/2305.14314">QLoRA</a></p><div class="chips"><a href="../index.html#tags/机器学习"># 机器学习</a><a href="../index.html#tags/梯度下降"># 梯度下降</a><a href="../index.html#tags/Transformer"># Transformer</a><a href="../index.html#tags/大模型微调"># 大模型微调</a><a href="../index.html#tags/RAG"># RAG</a></div></article>
+    </main>
+<footer><span>© 2026 福老娃　·　<a href="../feed.xml">RSS 订阅</a></span><a href="#home">回到顶部 <svg class="ico up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m-7 7 7-7 7 7"/></svg></a></footer>
+<dialog aria-label="搜索文章"><div class="find"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索标题、标签或正文…" autocomplete="off"><button id="close" aria-label="关闭搜索"><svg class="ico close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="matches"></div></dialog>
+</body></html>

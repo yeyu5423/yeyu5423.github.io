@@ -120,6 +120,31 @@ if(home){
     if(a&&a.hash&&a.hash===location.hash&&a.pathname===location.pathname){e.preventDefault();route(false)}
   })
 }else{
+  const rate=$('#lr')
+  if(rate){
+    function updateStep(){
+      const lr=rate.valueAsNumber
+      const w=1+8*lr
+      const loss=(2*w-4)**2
+      const relative=Math.round(100*(loss/4-1))
+      const fmt=n=>Number(n.toFixed(4))
+      $('#rate').value=fmt(lr)
+      $('#loss').textContent=fmt(loss)
+      const max=Math.max(4,loss)
+      $('.loss-row i').style.width=400/max+'%'
+      $('#loss-bar').style.width=100*loss/max+'%'
+      $('#loss-bar').classList.toggle('higher',relative>0)
+      let note='损失下降 '+Math.abs(relative)+'%。'
+      if(!lr)note='学习率为零，参数不动。'
+      else if(lr===0.125)note='刚好到达最低点，损失为零。'
+      else if(lr===0.25)note='越过了最低点，损失仍是 4。再走一步又会回到 1。'
+      else if(relative>0)note='步子过大，损失上升了 '+relative+'%。'
+      $('#lr-note').textContent='w = '+fmt(w)+'，'+note
+    }
+    rate.oninput=updateStep
+    updateStep()
+    addEventListener('pageshow',updateStep)
+  }
   const stock=$('#stock')
   if(stock)stock.oninput=()=>{
     const n=stock.valueAsNumber
