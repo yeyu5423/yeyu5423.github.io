@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 原理 04｜反向传播：一次预测少了两盒，哪一层该改？ · 福老娃的便利店</title><meta name="author" content="福老娃"><meta name="description" content="一次少算两盒的预测，为什么两个权重的梯度相差三倍？用链式法则逐层算回来。">
+<link rel="canonical" href="https://yeyu5423.github.io/posts/ai-04.html"><link rel="alternate" type="application/rss+xml" title="福老娃的便利店" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:title" content="AI 原理 04｜反向传播：一次预测少了两盒，哪一层该改？ · 福老娃的便利店">
+<meta property="og:url" content="https://yeyu5423.github.io/posts/ai-04.html"><meta property="og:image" content="https://yeyu5423.github.io/assets/night.png"><meta property="og:description" content="一次少算两盒的预测，为什么两个权重的梯度相差三倍？用链式法则逐层算回来。">
+<link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/style.css?v=a2340fe64ad2">
+<script>try{if(localStorage.zyTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<script defer src="../assets/data.js?v=20261227-08"></script><script defer src="../assets/app.js?v=a2340fe64ad2"></script></head>
+<body id="home" class="reading" data-base="../">
+<header><div class="bar">
+<a class="brand" href="../index.html#home"><img src="../assets/mark.svg" alt="">福老娃<span>的博客</span></a>
+<nav id="nav"><a data-nav="home" href="../index.html#home"><svg class="ico home" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H15v-7H9v7H3z"/></svg>首页</a><a data-nav="archive" href="../index.html#archive"><svg class="ico clock" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2"/></svg>时间轴</a><a data-nav="categories" href="../index.html#categories"><svg class="ico folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>分类</a><a data-nav="tags" href="../index.html#tags"><svg class="ico tag" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l9 9-9 9-9-9zM8 8h.5v.5H8z"/></svg>标签</a></nav>
+<div class="tools"><button id="search" aria-label="搜索文章" title="搜索文章（/）"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg></button>
+<button id="theme" aria-label="切换深浅色" title="切换深浅色"><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.2 9.2 0 1 0 21 14Z"/></svg><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<button id="menu" aria-label="导航菜单" aria-controls="nav" aria-expanded="false"><svg class="ico menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></div></header>
+<div class="progress"></div><main class="paper">
+    <a class="back" href="../index.html#notes">← 全部文章</a>
+    <article><div class="meta"><a href="../index.html#categories/AI 原理">AI 原理</a>　·　2026-12-27　·　福老娃</div>
+    <h1>AI 原理 04｜反向传播：一次预测少了两盒，哪一层该改？</h1><p>模型预测能卖 6 盒，实际卖了 8 盒。如果模型里有两层，能不能给每层各加 1？算一遍就能看出问题。</p>
+<h2 id="先顺着算一次">先顺着算一次</h2>
+<p>用一个两层的小模型。输入 x = 2，第一层权重 w = 1，第二层权重 v = 3。为了方便手算，省略偏置。</p>
+<ol type="1">
+<li>第一层输出 h = ReLU(wx) = 2。</li>
+<li>第二层预测 ŷ = vh = 6。</li>
+<li>平方损失 L = (ŷ − 8)² = 4。</li>
+</ol>
+<p>如果两个权重各加 1，预测会变成 4 × ReLU(2 × 2) = 16。原先少两盒，现在多八盒。<strong>同样改动一个单位，不同参数对结果的影响并不一样。</strong></p>
+<h2 id="沿着计算过程往回走">沿着计算过程往回走</h2>
+<p>反向传播用的是链式法则。每经过一步，就乘上这一步的局部导数。</p>
+<table>
+<thead>
+<tr class="header">
+<th>要算的梯度</th>
+<th>算法</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>损失对预测值</td>
+<td>2 × (6 − 8)</td>
+<td>−4</td>
+</tr>
+<tr class="even">
+<td>损失对 v</td>
+<td>−4 × h</td>
+<td>−8</td>
+</tr>
+<tr class="odd">
+<td>损失对 h</td>
+<td>−4 × v</td>
+<td>−12</td>
+</tr>
+<tr class="even">
+<td>损失对 w</td>
+<td>−12 × ReLU′(2) × x</td>
+<td>−24</td>
+</tr>
+</tbody>
+</table>
+<p>最后一行里，ReLU 的输入是正数，导数为 1。w 的梯度绝对值是 v 的三倍，因为这一步的影响还会经过第二层放大。</p>
+<h2 id="用新参数验算">用新参数验算</h2>
+<p>取学习率 0.01，同时更新两个权重。w 变成 1.24，v 变成 3.08。重新预测得到 3.08 × 2.48 = 7.6384，损失约为 0.131。</p>
+<p>我把训练过程分成三个动作来记。前向传播算出预测和损失，反向传播算出各个参数的梯度，优化器拿着梯度更新参数。这里两个梯度都要用更新前的权重计算，否则它们就对应着两次不同的预测。</p>
+<p><a href="ai-03.html">← 上一课</a>　<a href="ai-04.html">系列总览</a>　<a href="ai-05.html">下一课 →</a></p><div class="chips"><a href="../index.html#tags/反向传播"># 反向传播</a><a href="../index.html#tags/梯度下降"># 梯度下降</a></div></article>
+    </main>
+<footer><span>© 2026 福老娃　·　<a href="../feed.xml">RSS 订阅</a></span><a href="#home">回到顶部 <svg class="ico up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m-7 7 7-7 7 7"/></svg></a></footer>
+<dialog aria-label="搜索文章"><div class="find"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索标题、标签或正文…" autocomplete="off"><button id="close" aria-label="关闭搜索"><svg class="ico close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="matches"></div></dialog>
+</body></html>

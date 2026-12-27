@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 原理 06｜Attention：读到「牛奶」时，前面的字占多少分量？ · 福老娃的便利店</title><meta name="author" content="福老娃"><meta name="description" content="用三个 Token 手算一次注意力输出，理解 Q、K、V 和因果掩码。">
+<link rel="canonical" href="https://yeyu5423.github.io/posts/ai-06.html"><link rel="alternate" type="application/rss+xml" title="福老娃的便利店" href="../feed.xml">
+<meta property="og:type" content="article"><meta property="og:title" content="AI 原理 06｜Attention：读到「牛奶」时，前面的字占多少分量？ · 福老娃的便利店">
+<meta property="og:url" content="https://yeyu5423.github.io/posts/ai-06.html"><meta property="og:image" content="https://yeyu5423.github.io/assets/night.png"><meta property="og:description" content="用三个 Token 手算一次注意力输出，理解 Q、K、V 和因果掩码。">
+<link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/style.css?v=a2340fe64ad2">
+<script>try{if(localStorage.zyTheme==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<script defer src="../assets/data.js?v=20261227-08"></script><script defer src="../assets/app.js?v=a2340fe64ad2"></script></head>
+<body id="home" class="reading" data-base="../">
+<header><div class="bar">
+<a class="brand" href="../index.html#home"><img src="../assets/mark.svg" alt="">福老娃<span>的博客</span></a>
+<nav id="nav"><a data-nav="home" href="../index.html#home"><svg class="ico home" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10H15v-7H9v7H3z"/></svg>首页</a><a data-nav="archive" href="../index.html#archive"><svg class="ico clock" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 7v5l3 2"/></svg>时间轴</a><a data-nav="categories" href="../index.html#categories"><svg class="ico folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>分类</a><a data-nav="tags" href="../index.html#tags"><svg class="ico tag" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h9l9 9-9 9-9-9zM8 8h.5v.5H8z"/></svg>标签</a></nav>
+<div class="tools"><button id="search" aria-label="搜索文章" title="搜索文章（/）"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg></button>
+<button id="theme" aria-label="切换深浅色" title="切换深浅色"><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11A9.2 9.2 0 1 0 21 14Z"/></svg><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button>
+<button id="menu" aria-label="导航菜单" aria-controls="nav" aria-expanded="false"><svg class="ico menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div></div></header>
+<div class="progress"></div><main class="paper">
+    <a class="back" href="../index.html#notes">← 全部文章</a>
+    <article><div class="meta"><a href="../index.html#categories/AI 原理">AI 原理</a>　·　2026-12-27　·　福老娃</div>
+    <h1>AI 原理 06｜Attention：读到「牛奶」时，前面的字占多少分量？</h1><p>「我喝牛奶」和「我退牛奶」只差一个字。假设两句话里的「牛奶」对应同一个 Token，它查到的初始词向量相同。模型怎么把「喝」和「退」的区别带进来？</p>
+<h2 id="每个位置要做三件事">每个位置要做三件事</h2>
+<p>自注意力会把每个位置的表示分别乘以三组学到的权重，得到 Q、K、V。</p>
+<ul>
+<li><strong>Q（Query）</strong> 表示当前位置要找什么。</li>
+<li><strong>K（Key）</strong> 供当前位置的 Q 做匹配。</li>
+<li><strong>V（Value）</strong> 是匹配之后，实际参与加权求和的信息。</li>
+</ul>
+<p>写成公式就是 Attention(Q, K, V) = softmax(QKᵀ / √dₖ)V。Q 和 K 做点积得到分数，除以键向量维度的平方根，缓和维度增大时分数波动过大的问题。softmax 再把一行分数变成总和为 1 的权重。</p>
+<h2 id="只算牛奶这一行">只算「牛奶」这一行</h2>
+<p>假设某个注意力头算出了下面这组权重。为了方便验算，我给每个位置配了一个二维 V。</p>
+<table>
+<thead>
+<tr class="header">
+<th>位置</th>
+<th>权重</th>
+<th>V</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>我</td>
+<td>0.074</td>
+<td>(1, 2)</td>
+</tr>
+<tr class="even">
+<td>喝</td>
+<td>0.306</td>
+<td>(3, 4)</td>
+</tr>
+<tr class="odd">
+<td>牛奶</td>
+<td>0.620</td>
+<td>(5, 6)</td>
+</tr>
+</tbody>
+</table>
+<p>第一维算出来是 0.074 × 1 + 0.306 × 3 + 0.620 × 5 = 4.092。第二维同理，得到 5.092。于是这个头在「牛奶」位置的输出为 <strong>(4.092, 5.092)</strong>。</p>
+<p>把「喝」换成「退」，那个位置的 K 和 V 都可能变化，最终的加权结果也会变。表里的数只用于演算，不能据此断言真实模型有多看重某个词。</p>
+<h2 id="为什么训练时不能偷看答案">为什么训练时不能偷看答案？</h2>
+<p>站在「喝」的位置预测下一个词时，训练文本里已经有「牛奶」了。如果允许模型直接读到它，练习就失去了意义。因果掩码会在 softmax 之前屏蔽后面的位置，让它们的权重为零。</p>
+<p>所以「牛奶」可以回头看「喝」，而「喝」在预测下一个词时看不到「牛奶」。这两个方向的区别，是理解自回归生成的关键。</p>
+<p><a href="ai-05.html">← 上一课</a>　<a href="ai-06.html">系列总览</a>　<a href="ai-07.html">下一课 →</a></p><div class="chips"><a href="../index.html#tags/Attention"># Attention</a><a href="../index.html#tags/Transformer"># Transformer</a></div></article>
+    </main>
+<footer><span>© 2026 福老娃　·　<a href="../feed.xml">RSS 订阅</a></span><a href="#home">回到顶部 <svg class="ico up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m-7 7 7-7 7 7"/></svg></a></footer>
+<dialog aria-label="搜索文章"><div class="find"><svg class="ico search" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0M16 16l5 5"/></svg><input id="query" type="search" aria-label="搜索关键词" placeholder="搜索标题、标签或正文…" autocomplete="off"><button id="close" aria-label="关闭搜索"><svg class="ico close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="matches"></div></dialog>
+</body></html>
